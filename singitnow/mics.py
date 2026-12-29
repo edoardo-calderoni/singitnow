@@ -215,16 +215,43 @@ _NOT_SPEAKERS = re.compile(r"hdmi|displayport|display audio|high definition audi
 _SPEAKERS = re.compile(r"casse|altoparlant|speaker", re.I)
 
 
-def _speakers() -> str:
+def _speakers_device():
+    """Casse vere collegate al PC (dispositivo di pycaw), o None."""
     from pycaw.constants import DEVICE_STATE, EDataFlow
     from pycaw.pycaw import AudioUtilities
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         devices = AudioUtilities.GetAllDevices(data_flow=EDataFlow.eRender.value, device_state=DEVICE_STATE.ACTIVE.value)
-    names = [d.FriendlyName for d in devices if d.FriendlyName and not _NOT_SPEAKERS.search(d.FriendlyName)]
-    names.sort(key=lambda n: not _SPEAKERS.search(n))  # prima quelle che si chiamano «Casse»
-    return names[0] if names else ""
+    real = [d for d in devices if d.FriendlyName and not _NOT_SPEAKERS.search(d.FriendlyName)]
+    real.sort(key=lambda d: not _SPEAKERS.search(d.FriendlyName))  # prima quelle che si chiamano «Casse»
+    return real[0] if real else None
+
+
+def _speakers() -> str:
+    dev = _speakers_device()
+    return dev.FriendlyName if dev else ""
+
+
+def _speakers_full_volume() -> str:
+    dev = _speakers_device()
+    if dev is None:
+        return ""
+    dev.EndpointVolume.SetMasterVolumeLevelScalar(1.0, None)
+    return dev.FriendlyName
+
+
+def speakers_full_volume() -> None:
+    """All'apertura dell'app: volume di Windows delle casse della voce al 100% (basso, i microfoni quasi
+    non si sentono). Solo all'avvio: se poi lo si abbassa a mano resta così fino alla prossima apertura."""
+    if _FAKE or not available():
+        return
+    try:
+        name = _run(_speakers_full_volume)
+        if name:
+            log.info("Volume di %s al 100%%", name)
+    except Exception:
+        log.exception("Volume delle casse non regolato")
 
 
 def speakers() -> str | None:

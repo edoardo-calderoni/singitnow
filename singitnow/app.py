@@ -35,6 +35,11 @@ log = logging.getLogger(__name__)
 MEDIA_FILES = {"video.mp4", "instrumental.m4a", "vocals.m4a", "thumb.jpg", "cover.jpg"}
 
 
+def _start_voice() -> None:
+    mics.speakers_full_volume()
+    voice.apply()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     config.ensure_dirs()
@@ -53,8 +58,8 @@ async def lifespan(app: FastAPI):
     if mode.quiz():
         quiz.fill_years()
     threading.Thread(target=recordings.cleanup, name="pulizia-registrazioni", daemon=True).start()
-    # voce dei microfoni gestita da SingITnow (autotune): il motore audio parte se è stato scelto
-    threading.Thread(target=voice.apply, name="voce-avvio", daemon=True).start()
+    # casse al 100% e voce dei microfoni gestita da SingITnow (autotune): il motore audio parte se è stato scelto
+    threading.Thread(target=_start_voice, name="voce-avvio", daemon=True).start()
     yield
     voice.shutdown()
 

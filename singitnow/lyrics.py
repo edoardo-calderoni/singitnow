@@ -2200,6 +2200,17 @@ def _cached_transcription(
     return segments, language
 
 
+def _is_sung(segment: list[Word], voice) -> bool:
+    """La voce si sente davvero mentre si dicono queste parole (almeno per metà del loro tempo)?"""
+    db, thr = voice
+    on = total = 0
+    for w in segment:
+        part = db[int(w.start / _HOP) : max(int(w.end / _HOP), int(w.start / _HOP) + 1)]
+        on += int((part > thr).sum())
+        total += len(part)
+    return total > 0 and on >= total / 2
+
+
 def build(
     vocals: Path,
     artist: str,
@@ -2309,6 +2320,18 @@ def build(
         _distribute([w for l in lines for w in l.words], 0, duration)
         return to_json(lines, "manual", language)
     if sung_segments:
+        if not lines:
+            # Il testo sarà proprio questo: il filtro del parlato scarta strofe intere, quindi si riascolta
+            # tutta la voce (nella lingua trovata) e si tolgono le frasi inventate dove nessuno canta.
+            on_progress(0.8, "Ricavo il testo dalla voce…")
+            full, _ = _cached_transcription(
+                vocals, audio, lambda p: on_progress(0.8 + 0.18 * p, "Ricavo il testo dalla voce…"), language=language or None, vad=False
+            )
+            full = [seg for seg in full if _is_sung(seg, voiced)]
+            if ja_text or language == "ja":
+                full = romanize_sung(full)
+            if sum(map(len, full)) > len(sung):
+                sung_segments, sung = full, [w for seg in full for w in seg]
         lines = [Line(part) for seg in sung_segments for part in _split_long(seg)]
         snap_to_voice(lines, voiced)
         extend_to_voice(lines, voiced, sung)

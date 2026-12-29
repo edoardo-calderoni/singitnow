@@ -6,12 +6,13 @@ Per ogni brano si guarda:
 - testo fuori tempo: quante parole del testo (di almeno 3 lettere) si sentono davvero nella voce,
   vicino al momento in cui compaiono (dalla trascrizione salvata, whisper.json). Quasi nessuna =
   testo tutto fuori tempo (di solito un testo di LRCLIB che non si è riusciti ad allineare);
-- testo trascritto automaticamente (non trovato online): può avere parole sbagliate;
+- testo trascritto automaticamente (non trovato online): può avere parole sbagliate, ma il brano si tiene
+  (si corregge nell'editor del testo);
 - note dell'intonazione mancanti (in Competizione il brano non ha voto);
 - ritmo mancante (niente mix in battuta in DJ e Jukebox).
 
-Alla fine dell'importazione (pipeline) un brano con uno di questi problemi (tranne il ritmo) si
-cancella e si chiede di scegliere un altro video per la stessa canzone: vedi rejection().
+Alla fine dell'importazione (pipeline) un brano con uno di questi problemi (tranne il ritmo e
+il testo trascritto dalla voce) si cancella e si chiede di scegliere un altro video per la stessa canzone: vedi rejection().
 """
 
 from __future__ import annotations
@@ -113,11 +114,11 @@ def check(song) -> list[dict]:
 
 
 # ------------------------------------------------------------------ brani rifiutati all'importazione
-# problemi per cui il brano non si può usare: va scelto un altro video (il ritmo mancante no, è un dettaglio)
+# problemi per cui il brano non si può usare: va scelto un altro video (il ritmo mancante no, è un dettaglio;
+# il testo trascritto dalla voce nemmeno: si canta lo stesso e si può correggere)
 _REJECT = {
     "files": "l'importazione non ha prodotto tutti i file",
     "lyrics_missing": "non ho trovato il testo della canzone",
-    "lyrics_auto": "non ho trovato il testo della canzone online",
     "lyrics_off": "il testo non va a tempo con questo video",
     "lyrics_partial": "il testo non va a tempo con questo video",
     "lyrics_unverified": "non riesco a capire le parole cantate in questo video",

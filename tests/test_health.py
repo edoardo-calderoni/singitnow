@@ -42,6 +42,16 @@ def test_brano_a_posto(add_song):
     assert health.rejection(s) is None
 
 
+def test_testo_trascritto_dalla_voce_si_tiene(add_song):
+    """Testo non trovato online: si usa quello sentito nella voce, il brano non si rifiuta."""
+    s = add_song("a")
+    _complete(s)
+    _lyrics(s, WORDS, source="whisper")
+    _whisper(s, WORDS)
+    assert codes(s) == ["lyrics_auto"]
+    assert health.rejection(s) is None
+
+
 def test_testo_fuori_tempo(add_song):
     s = add_song("a")
     _complete(s)

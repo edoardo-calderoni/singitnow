@@ -26,6 +26,21 @@ _NOT_FOR_SINGING = re.compile(
 )
 
 
+# Livello massimo in Windows per ogni microfono (0..1), nell'ordine: rosso, blu. Il blu è collegato
+# all'ingresso microfono della scheda audio, molto più sensibile della linea del rosso: al massimo
+# arriva a metà. La levetta va comunque da 0 a 100% (100% = questo massimo), così non si può eccedere.
+MAX_LEVEL = (1.0, 0.5)
+
+
+def _cap(index: int) -> float:
+    return MAX_LEVEL[index] if 0 <= index < len(MAX_LEVEL) else 1.0
+
+
+def _to_slider(index: int, level: float) -> float:
+    """Livello di Windows -> posizione della levetta (0..1)."""
+    return round(max(0.0, min(1.0, level / _cap(index))), 3)
+
+
 def _init_com() -> None:
     import comtypes
 
@@ -68,14 +83,11 @@ def _endpoints():
 def _list() -> list[dict]:
     out = []
     for i, (dev_id, name, vol) in enumerate(_endpoints()):
-        out.append(
-            {
-                "index": i,
-                "name": name,
-                "volume": round(float(vol.GetMasterVolumeLevelScalar()), 3),
-                "muted": bool(vol.GetMute()),
-            }
-        )
+        level = float(vol.GetMasterVolumeLevelScalar())
+        if level > _cap(i) + 0.005:  # alzato da Windows oltre il massimo: si riporta al massimo
+            vol.SetMasterVolumeLevelScalar(_cap(i), None)
+            level = _cap(i)
+        out.append({"index": i, "name": name, "volume": _to_slider(i, level), "muted": bool(vol.GetMute())})
     return out
 
 
@@ -85,7 +97,7 @@ def _set(index: int, volume: float | None, muted: bool | None) -> list[dict]:
         raise IndexError(index)
     vol = eps[index][2]
     if volume is not None:
-        vol.SetMasterVolumeLevelScalar(max(0.0, min(1.0, float(volume))), None)
+        vol.SetMasterVolumeLevelScalar(max(0.0, min(1.0, float(volume))) * _cap(index), None)
     if muted is not None:
         vol.SetMute(bool(muted), None)
     return _list()
@@ -199,7 +211,7 @@ def set_mic(index: int, volume: float | None = None, muted: bool | None = None) 
 
 
 # uscite che passano da TV o monitor (HDMI/DisplayPort), o virtuali: la voce lì arriverebbe in ritardo
-_NOT_SPEAKERS = re.compile(r"hdmi|displayport|display audio|high definition audio device|nvidia|oculus|virtual|^\d+ - ", re.I)
+_NOT_SPEAKERS = re.compile(r"hdmi|displayport|display audio|high definition audio device|nvidia|oculus|virtual|steam|^\d+ - ", re.I)
 _SPEAKERS = re.compile(r"casse|altoparlant|speaker", re.I)
 
 
